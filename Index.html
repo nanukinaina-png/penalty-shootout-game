@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>BU World Cup — Penalty Shootout</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #071E14; }
+  #root { min-height: 100vh; }
+  #boot { color: #E8B84B; font-family: system-ui, sans-serif; text-align: center; padding: 60px 20px; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.10/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div id="root"><div id="boot">Loading the stadium…</div></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useCallback, useMemo, useRef } = React;
+
+const T = {
+  night: "#071E14", pitch: "#0E3B26", chalk: "#F5F3EC",
+  chalkDim: "rgba(245,243,236,0.55)", line: "rgba(245,243,236,0.16)",
+  gold: "#E8B84B", hot: "#FF5C39", grass1: "#1E6B41", grass2: "#175734",
+  display: "'Oswald', 'Arial Narrow', sans-serif", body: "'Inter', system-ui, sans-serif",
+};
+
+const TEAMS = [
+  { id: "can", flag: "🇨🇦", name: "Canada", jersey: "#C8102E", trim: "#FFFFFF", star: "DAVIES", no: 19 },
+  { id: "mex", flag: "🇲🇽", name: "Mexico", jersey: "#006847", trim: "#FFFFFF", star: "GIMÉNEZ", no: 9 },
+  { id: "usa", flag: "🇺🇸", name: "USA", jersey: "#0A3161", trim: "#FFFFFF", star: "PULISIC", no: 10 },
+  { id: "aus", flag: "🇦🇺", name: "Australia", jersey: "#FFD100", trim: "#00843D", star: "IRVINE", no: 22 },
+  { id: "irq", flag: "🇮🇶", name: "Iraq", jersey: "#009A44", trim: "#FFFFFF", star: "ALI JASIM", no: 10 },
+  { id: "irn", flag: "🇮🇷", name: "Iran", jersey: "#F5F3EC", trim: "#DA0000", star: "TAREMI", no: 9 },
+  { id: "jpn", flag: "🇯🇵", name: "Japan", jersey: "#1A2B6D", trim: "#FFFFFF", star: "MITOMA", no: 11 },
+  { id: "jor", flag: "🇯🇴", name: "Jordan", jersey: "#F5F3EC", trim: "#CE1126", star: "AL-TAAMARI", no: 7 },
+  { id: "kor", flag: "🇰🇷", name: "South Korea", jersey: "#C8102E", trim: "#0A3161", star: "SON", no: 7 },
+  { id: "qat", flag: "🇶🇦", name: "Qatar", jersey: "#8A1538", trim: "#FFFFFF", star: "AFIF", no: 11 },
+  { id: "ksa", flag: "🇸🇦", name: "Saudi Arabia", jersey: "#006C35", trim: "#FFFFFF", star: "AL-DAWSARI", no: 10 },
+  { id: "uzb", flag: "🇺🇿", name: "Uzbekistan", jersey: "#F5F3EC", trim: "#0099B5", star: "SHOMURODOV", no: 9 },
+  { id: "alg", flag: "🇩🇿", name: "Algeria", jersey: "#F5F3EC", trim: "#007A3D", star: "MAHREZ", no: 7 },
+  { id: "cpv", flag: "🇨🇻", name: "Cape Verde", jersey: "#003893", trim: "#CF2027", star: "MENDES", no: 10 },
+  { id: "cod", flag: "🇨🇩", name: "DR Congo", jersey: "#007FFF", trim: "#F7D618", star: "BAKAMBU", no: 11 },
+  { id: "civ", flag: "🇨🇮", name: "Ivory Coast", jersey: "#FF7F00", trim: "#009A44", star: "HALLER", no: 22 },
+  { id: "egy", flag: "🇪🇬", name: "Egypt", jersey: "#CE1126", trim: "#FFFFFF", star: "SALAH", no: 10 },
+  { id: "gha", flag: "🇬🇭", name: "Ghana", jersey: "#F5F3EC", trim: "#006B3F", star: "KUDUS", no: 20 },
+  { id: "mar", flag: "🇲🇦", name: "Morocco", jersey: "#C1272D", trim: "#006233", star: "HAKIMI", no: 2 },
+  { id: "sen", flag: "🇸🇳", name: "Senegal", jersey: "#F5F3EC", trim: "#00853F", star: "MANÉ", no: 10 },
+  { id: "rsa", flag: "🇿🇦", name: "South Africa", jersey: "#007A4D", trim: "#FFB612", star: "TAU", no: 11 },
+  { id: "tun", flag: "🇹🇳", name: "Tunisia", jersey: "#E70013", trim: "#FFFFFF", star: "MSAKNI", no: 10 },
+  { id: "cur", flag: "🇨🇼", name: "Curaçao", jersey: "#002B7F", trim: "#FFD100", star: "BACUNA", no: 8 },
+  { id: "hai", flag: "🇭🇹", name: "Haiti", jersey: "#00209F", trim: "#D21034", star: "NAZON", no: 9 },
+  { id: "pan", flag: "🇵🇦", name: "Panama", jersey: "#DA121A", trim: "#F5F3EC", star: "CARRASQUILLA", no: 6 },
+  { id: "arg", flag: "🇦🇷", name: "Argentina", jersey: "#75AADB", trim: "#F5F3EC", star: "MESSI", no: 10 },
+  { id: "bra", flag: "🇧🇷", name: "Brazil", jersey: "#FFDF00", trim: "#009C3B", star: "VINÍCIUS", no: 7 },
+  { id: "col", flag: "🇨🇴", name: "Colombia", jersey: "#FCD116", trim: "#003893", star: "J. RODRÍGUEZ", no: 10 },
+  { id: "ecu", flag: "🇪🇨", name: "Ecuador", jersey: "#FFD100", trim: "#0072CE", star: "CAICEDO", no: 23 },
+  { id: "par", flag: "🇵🇾", name: "Paraguay", jersey: "#D52B1E", trim: "#0038A8", star: "ALMIRÓN", no: 10 },
+  { id: "uru", flag: "🇺🇾", name: "Uruguay", jersey: "#5AC5FF", trim: "#0B1220", star: "VALVERDE", no: 15 },
+  { id: "nzl", flag: "🇳🇿", name: "New Zealand", jersey: "#F5F3EC", trim: "#0B1220", star: "WOOD", no: 9 },
+  { id: "aut", flag: "🇦🇹", name: "Austria", jersey: "#ED2939", trim: "#FFFFFF", star: "SABITZER", no: 7 },
+  { id: "bel", flag: "🇧🇪", name: "Belgium", jersey: "#E30613", trim: "#FDDA24", star: "DE BRUYNE", no: 7 },
+  { id: "bih", flag: "🇧🇦", name: "Bosnia & Herz.", jersey: "#002F6C", trim: "#FFD100", star: "DŽEKO", no: 11 },
+  { id: "cro", flag: "🇭🇷", name: "Croatia", jersey: "#E63946", trim: "#FFFFFF", star: "MODRIĆ", no: 10 },
+  { id: "cze", flag: "🇨🇿", name: "Czechia", jersey: "#D7141A", trim: "#11457E", star: "SCHICK", no: 10 },
+  { id: "eng", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", name: "England", jersey: "#F5F3EC", trim: "#CE1124", star: "BELLINGHAM", no: 10 },
+  { id: "fra", flag: "🇫🇷", name: "France", jersey: "#21304D", trim: "#EF4135", star: "MBAPPÉ", no: 10 },
+  { id: "ger", flag: "🇩🇪", name: "Germany", jersey: "#F5F3EC", trim: "#0B1220", star: "MUSIALA", no: 10 },
+  { id: "ned", flag: "🇳🇱", name: "Netherlands", jersey: "#F36C21", trim: "#21468B", star: "VAN DIJK", no: 4 },
+  { id: "nor", flag: "🇳🇴", name: "Norway", jersey: "#BA0C2F", trim: "#00205B", star: "HAALAND", no: 9 },
+  { id: "por", flag: "🇵🇹", name: "Portugal", jersey: "#A50044", trim: "#006600", star: "RONALDO", no: 7 },
+  { id: "sco", flag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", name: "Scotland", jersey: "#0065BD", trim: "#FFFFFF", star: "McTOMINAY", no: 8 },
+  { id: "esp", flag: "🇪🇸", name: "Spain", jersey: "#C60B1E", trim: "#FFC400", star: "YAMAL", no: 19 },
+  { id: "swe", flag: "🇸🇪", name: "Sweden", jersey: "#FECC00", trim: "#005293", star: "ISAK", no: 9 },
+  { id: "sui", flag: "🇨🇭", name: "Switzerland", jersey: "#DA291C", trim: "#FFFFFF", star: "XHAKA", no: 10 },
+  { id: "tur", flag: "🇹🇷", name: "Türkiye", jersey: "#E30A17", trim: "#FFFFFF", star: "GÜLER", no: 10 },
+];
+const teamById = (id) => TEAMS.find((t) => t.id === id);
+
+const TOTAL_SHOTS = 10;
+const PTS = { goal: 10, sf: 10, final: 15 };
+const SWEET = [65, 90];
+
+const STYLES = [
+  { id: "placement", key: "1", icon: "🎯", name: "Placement", blurb: "Accurate, kinder to corners" },
+  { id: "power", key: "2", icon: "💥", name: "Power", blurb: "Can beat a diving keeper" },
+  { id: "panenka", key: "3", icon: "🥄", name: "Panenka", blurb: "Chip it centre — pure nerve" },
+];
+
+/* ============================================================
+   PASTE YOUR KEYS HERE
+   ============================================================ */
+const SUPABASE_URL = "https://ajcfgseelxvqpqrvbtrw.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFqY2Znc2VlbHh2cXBxcnZidHJ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0MDM2OTksImV4cCI6MjA5ODk3OTY5OX0.StoE-PKcfkydlD7vFTxrzax4aBvpww1zEEyDdcuqKH4";
+
+
+const CONFIGURED =
+  SUPABASE_URL.indexOf("YOUR-PROJECT") === -1 &&
+  SUPABASE_ANON_KEY.indexOf("YOUR-ANON") === -1 &&
+  !!(window.supabase && window.supabase.createClient);
+const sb = CONFIGURED ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+const nameKey = (n) => n.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 40);
+
+const fromRow = (r) => r ? {
+  name: r.name, team: r.team, opp: r.opp, goals: r.goals, lastGoals: r.last_goals,
+  attempts: r.attempts, sf: r.sf || [], fin: r.fin || [], ts: Number(r.ts),
+} : null;
+
+async function dbGetEntry(key) {
+  if (!CONFIGURED) { try { const v = localStorage.getItem("ps-" + key); return v ? JSON.parse(v) : null; } catch { return null; } }
+  const { data, error } = await sb.from("shootout_entries").select("*").eq("player_key", key).maybeSingle();
+  if (error) { console.error(error); return null; }
+  return fromRow(data);
+}
+async function dbUpsertEntry(key, rec) {
+  if (!CONFIGURED) { try { localStorage.setItem("ps-" + key, JSON.stringify(rec)); return true; } catch { return false; } }
+  const row = { player_key: key, name: rec.name, team: rec.team, opp: rec.opp, goals: rec.goals,
+    last_goals: rec.lastGoals, attempts: rec.attempts, sf: rec.sf, fin: rec.fin, ts: rec.ts };
+  const { error } = await sb.from("shootout_entries").upsert(row, { onConflict: "player_key" });
+  if (error) { console.error(error); return false; }
+  return true;
+}
+async function dbListEntries() {
+  if (!CONFIGURED) {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf("ps-") === 0 && k !== "ps-config") { try { out.push(JSON.parse(localStorage.getItem(k))); } catch {} }
+    }
+    return out;
+  }
+  const { data, error } = await sb.from("shootout_entries").select("*");
+  if (error) { console.error(error); return []; }
+  return (data || []).map(fromRow);
+}
+async function dbGetConfig() {
+  if (!CONFIGURED) { try { const v = localStorage.getItem("ps-config"); return v ? JSON.parse(v) : null; } catch { return null; } }
+  const { data, error } = await sb.from("shootout_config").select("actual_sf, actual_final").eq("id", "live").maybeSingle();
+  if (error) { console.error(error); return null; }
+  return data ? { actualSF: data.actual_sf || [], actualFinal: data.actual_final || [] } : null;
+}
+async function dbSetResults(cfg) {
+  if (!CONFIGURED) { try { localStorage.setItem("ps-config", JSON.stringify(cfg)); return true; } catch { return false; } }
+  // Secure Update: RLS in Supabase ensures only the logged-in admin can execute this
+  const { error } = await sb.from("shootout_config")
+    .update({ actual_sf: cfg.actualSF || [], actual_final: cfg.actualFinal || [] })
+    .eq("id", "live");
+  if (error) { console.error(error); return false; }
+  return true;
+}
+
+function Jersey({ team, size = 46 }) {
+  if (!team) return null;
+  const w = size, h = size * 1.06;
+  return (
+    <svg width={w} height={h} viewBox="0 0 50 53" aria-label={`${team.name} shirt`}>
+      <path d="M15 6 L20 3 Q25 6 30 3 L35 6 L44 12 L40 20 L35 17 L35 48 Q25 51 15 48 L15 17 L10 20 L6 12 Z" fill={team.jersey} stroke={team.trim} strokeWidth="1.4" />
+      <path d="M20 3 Q25 9 30 3" fill="none" stroke={team.trim} strokeWidth="1.4" />
+      <text x="25" y="34" textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize="15" fill={team.trim}>{team.no}</text>
+      <text x="25" y="13" textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="600" fontSize="4.4" fill={team.trim} letterSpacing="0.3">{team.star}</text>
+    </svg>
+  );
+}
+
+function App() {
+  const [step, setStep] = useState("home");
+  const [me, setMe] = useState("");
+  const [nameInput, setNameInput] = useState("");
+  const [myTeam, setMyTeam] = useState(null);
+  const [oppTeam, setOppTeam] = useState(null);
+  const [sfPicks, setSfPicks] = useState([]);
+  const [finPicks, setFinPicks] = useState([]);
+  const [toast, setToast] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
+  
+  // Auth state
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+
+  const [config, setConfig] = useState({ actualSF: [], actualFinal: [] });
+  const [entries, setEntries] = useState([]);
+  const [myRecord, setMyRecord] = useState(null);
+
+  const flash = (m) => { setToast(m); setTimeout(() => setToast(""), 2400); };
+
+  const loadConfig = useCallback(async () => { const c = await dbGetConfig(); if (c) setConfig(c); }, []);
+  const loadEntries = useCallback(async () => {
+    const rows = await dbListEntries();
+    setEntries((rows || []).filter(Boolean));
+  }, []);
+
+  // Listen for secure session
+  useEffect(() => {
+    if (CONFIGURED) {
+      sb.auth.getSession().then(({ data: { session } }) => {
+        if (session?.user) setIsAdmin(true);
+      });
+      sb.auth.onAuthStateChange((_event, session) => {
+        setIsAdmin(!!session?.user);
+      });
+    }
+  }, []);
+
+  useEffect(() => { loadConfig(); }, [loadConfig]);
+  useEffect(() => {
+    if (step === "leaderboard") {
+      loadEntries(); loadConfig();
+      const t = setInterval(() => { loadEntries(); loadConfig(); }, 15000);
+      return () => clearInterval(t);
+    }
+  }, [step, loadEntries, loadConfig]);
+
+  useEffect(() => {
+    (async () => {
+      if (!me) return;
+      const r = await dbGetEntry(nameKey(me));
+      if (r) {
+        setMyRecord(r); setSfPicks(r.sf || []); setFinPicks(r.fin || []);
+        if (r.team) setMyTeam(teamById(r.team) || null);
+        if (r.opp) setOppTeam(teamById(r.opp) || null);
+      }
+    })();
+  }, [me]);
+
+  const scoreEntry = useCallback((e) => {
+    const goalPts = (e.goals || 0) * PTS.goal;
+    let predPts = 0; const hits = [];
+    if (config.actualSF?.length === 4) {
+      const c = (e.sf || []).filter((id) => config.actualSF.includes(id)).length;
+      predPts += c * PTS.sf; if (c) hits.push(`${c}/4 SF`);
+    }
+    if (config.actualFinal?.length === 2) {
+      const c = (e.fin || []).filter((id) => config.actualFinal.includes(id)).length;
+      predPts += c * PTS.final; if (c) hits.push(`${c}/2 Final`);
+    }
+    return { goalPts, predPts, total: goalPts + predPts, hits };
+  }, [config]);
+
+  const board = useMemo(() =>
+    entries.map((e) => ({ ...e, ...scoreEntry(e) }))
+      .sort((a, b) => b.total - a.total || b.goals - a.goals || (a.ts || 0) - (b.ts || 0)),
+    [entries, scoreEntry]);
+
+  const saveResult = async (goals) => {
+    const key = nameKey(me);
+    const prev = await dbGetEntry(key);
+    const bestGoals = Math.max(goals, prev?.goals || 0);
+    const rec = {
+      name: me, team: myTeam?.id, opp: oppTeam?.id, goals: bestGoals, lastGoals: goals,
+      attempts: (prev?.attempts || 0) + 1, sf: sfPicks, fin: finPicks, ts: prev?.ts || Date.now(),
+    };
+    const ok = await dbUpsertEntry(key, rec);
+    setMyRecord(rec);
+    flash(ok ? (goals > (prev?.goals || 0) ? "New personal best saved!" : "Saved — your best still stands") : "Save failed — check connection");
+  };
+
+  const handleLogin = async () => {
+    if (!CONFIGURED) { setIsAdmin(true); return flash("Local admin active"); }
+    const { error } = await sb.auth.signInWithPassword({ email: adminEmail, password: adminPassword });
+    if (error) { 
+      flash("Login failed: " + error.message); 
+      setAdminPassword(""); 
+    } else { 
+      flash("Whistle in hand. Welcome Referee."); 
+      setAdminEmail(""); 
+      setAdminPassword(""); 
+      setStep("admin"); 
+    }
+  };
+
+  const handleLogout = async () => {
+    if (CONFIGURED) await sb.auth.signOut();
+    setIsAdmin(false);
+    setStep("home");
+    flash("Logged out successfully");
+  };
+
+  /* styles */
+  const card = { background: "rgba(7,30,20,0.72)", border: `1px solid ${T.line}`, borderRadius: 8, padding: 20 };
+  const input = { background: "rgba(245,243,236,0.06)", border: `1px solid ${T.line}`, borderRadius: 4, color: T.chalk, padding: "10px 12px", fontFamily: T.body, fontSize: 14, width: "100%", outline: "none" };
+  const goldBtn = { fontFamily: T.display, textTransform: "uppercase", letterSpacing: "0.1em", fontSize: 14, background: T.gold, color: T.night, border: "none", borderRadius: 4, padding: "12px 26px", cursor: "pointer", fontWeight: 600 };
+  const ghostBtn = { ...goldBtn, background: "transparent", color: T.chalkDim, border: `1px solid ${T.line}` };
+  const label = { fontFamily: T.display, textTransform: "uppercase", letterSpacing: "0.14em", fontSize: 13, color: T.gold };
+
+  const teamTile = (s, selected, disabled, onClick) => (
+    <button
+      key={s.id}
+      disabled={disabled}
+      onClick={onClick}
+      title={`${s.name} · ${s.star} ${s.no}`}
+      style={{
+        padding: "8px 4px 6px", borderRadius: 8, cursor: disabled ? "not-allowed" : "pointer",
+        border: `2px solid ${selected ? T.gold : T.line}`,
+        background: selected ? "rgba(232,184,75,0.14)" : "rgba(245,243,236,0.03)",
+        color: disabled ? "rgba(245,243,236,0.3)" : T.chalk,
+        display: "flex", flexDirection: "column", alignItems: "center", gap: 2, opacity: disabled ? 0.5 : 1,
+      }}
+    >
+      <Jersey team={s} size={42} />
+      <span style={{ fontSize: 15 }}>{s.flag}</span>
+      <span style={{ fontFamily: T.display, textTransform: "uppercase", fontSize: 10.5, letterSpacing: "0.02em", lineHeight: 1.1, textAlign: "center" }}>{s.name}</span>
+    </button>
+  );
+
+  const toggleSF = (id) => {
+    if (sfPicks.includes(id)) { setSfPicks(sfPicks.filter((x) => x !== id)); setFinPicks(finPicks.filter((x) => x !== id)); }
+    else if (sfPicks.length < 4) setSfPicks([...sfPicks, id]);
+    else flash("Only 4 semi-finalists — deselect one first");
+  };
+  const toggleFin = (id) => {
+    if (finPicks.includes(id)) setFinPicks(finPicks.filter((x) => x !== id));
+    else if (finPicks.length < 2) setFinPicks([...finPicks, id]);
+    else flash("Only 2 make the Final");
+  };
+
+  const gridStyle = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(84px,1fr))", gap: 8, marginTop: 12 };
+
+  return (
+    <div style={{ minHeight: "100vh", background: `radial-gradient(1100px 550px at 50% -10%, ${T.pitch} 0%, ${T.night} 62%)`, color: T.chalk, fontFamily: T.body }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap');
+        * { box-sizing: border-box; }
+        input:focus { border-color: ${T.gold} !important; }
+        @keyframes rise { from { opacity:0; transform: translateY(8px);} to { opacity:1; transform:none; } }
+        .rise { animation: rise .35s ease both; }
+        @keyframes flashPop { 0% { transform: scale(.6); opacity:0;} 40% { transform: scale(1.15); opacity:1;} 100% { transform: scale(1); opacity:1;} }
+        .pop { animation: flashPop .45s ease both; }
+        @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+      `}</style>
+
+      <div style={{ maxWidth: 820, margin: "0 auto", padding: "22px 14px 80px", position: "relative" }}>
+        <header style={{ textAlign: "center", marginBottom: 18 }}>
+          <div style={{ fontFamily: T.display, letterSpacing: "0.32em", fontSize: 11, color: T.gold, textTransform: "uppercase" }}>
+            Centric India World Cup 
+          </div>
+          <h1 style={{ fontFamily: T.display, fontWeight: 700, fontSize: "clamp(34px, 7vw, 58px)", lineHeight: 1, margin: "6px 0 2px", textTransform: "uppercase" }}>
+            Penalty Shootout
+          </h1>
+          <div style={{ color: T.chalkDim, fontSize: 13 }}>
+            All 48 nations · Aim it · Style it · Time the strike · Call the Semis & Final
+          </div>
+        </header>
+
+        <nav style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap", marginBottom: 18 }}>
+          {[["home", "Play"], ["leaderboard", "Leaderboard"]].map(([k, l]) => (
+            <button key={k} onClick={() => setStep(k)}
+              style={{ fontFamily: T.display, letterSpacing: "0.08em", textTransform: "uppercase", fontSize: 13, padding: "8px 14px", borderRadius: 4, cursor: "pointer", border: `1px solid ${step === k ? T.gold : T.line}`, background: step === k ? "rgba(232,184,75,0.12)" : "transparent", color: step === k ? T.gold : T.chalkDim }}>
+              {l}
+            </button>
+          ))}
+          {isAdmin && (
+            <button onClick={() => setStep("admin")}
+              style={{ fontFamily: T.display, letterSpacing: "0.08em", textTransform: "uppercase", fontSize: 13, padding: "8px 14px", borderRadius: 4, cursor: "pointer", border: `1px solid ${step === "admin" ? T.hot : T.line}`, background: "transparent", color: T.hot }}>
+              Referee Panel
+            </button>
+          )}
+          {isAdmin && (
+             <button onClick={handleLogout}
+             style={{ fontFamily: T.display, letterSpacing: "0.08em", textTransform: "uppercase", fontSize: 13, padding: "8px 14px", borderRadius: 4, cursor: "pointer", border: `1px solid ${T.line}`, background: "transparent", color: T.chalkDim }}>
+             Logout
+           </button>
+          )}
+        </nav>
+
+        {/* HOME */}
+        {step === "home" && (
+          <div className="rise" style={{ display: "grid", gap: 14 }}>
+            <div style={{ ...card, padding: "10px 14px", display: "flex", alignItems: "center", gap: 10, borderColor: CONFIGURED ? "rgba(30,107,65,0.6)" : "rgba(255,92,57,0.5)" }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: CONFIGURED ? "#3FBF6F" : T.hot, flexShrink: 0 }} />
+              <span style={{ fontSize: 12.5, color: T.chalkDim }}>
+                {CONFIGURED
+                  ? "Shared leaderboard live — everyone's scores sync across devices."
+                  : "Local test mode — scores stay on this device only. Add your Supabase URL + anon key in the file to go shared."}
+              </span>
+            </div>
+            <div style={card}>
+              <span style={label}>Step onto the spot</span>
+              {me ? (
+                <div style={{ marginTop: 10, fontSize: 14 }}>
+                  Playing as <b style={{ color: T.gold }}>{me}</b>
+                  {myRecord && <span style={{ color: T.chalkDim }}> · best: {myRecord.goals}/{TOTAL_SHOTS} · {myRecord.attempts} attempt{myRecord.attempts === 1 ? "" : "s"}</span>}
+                  <button style={{ ...ghostBtn, marginLeft: 12, padding: "6px 12px", fontSize: 11 }} onClick={() => { setMe(""); setMyRecord(null); }}>Switch player</button>
+                </div>
+              ) : (
+                <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+                  <input style={{ ...input, maxWidth: 300 }} placeholder="Your full name" value={nameInput} onChange={(e) => setNameInput(e.target.value)} />
+                  <button style={goldBtn} onClick={() => { if (nameInput.trim().length < 2) return flash("Name goes on the team sheet first"); setMe(nameInput.trim()); }}>I'm ready</button>
+                </div>
+              )}
+            </div>
+
+            <div style={{ textAlign: "center", margin: "10px 0" }}>
+              <button style={{ ...goldBtn, fontSize: 16, padding: "14px 34px", opacity: me ? 1 : 0.5 }} onClick={() => (me ? setStep("teams") : flash("Enter your name first"))}>
+                Pick your team →
+              </button>
+            </div>
+
+            {!isAdmin && (
+              <div style={{ ...card, maxWidth: 400, margin: "20px auto 0", textAlign: "center" }}>
+                <span style={{ ...label, display: "block", marginBottom: 12 }}>Referee Login</span>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <input style={{ ...input, padding: "8px 10px", fontSize: 13 }} type="email" placeholder="Admin Email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
+                  <input style={{ ...input, padding: "8px 10px", fontSize: 13 }} type="password" placeholder="Password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
+                  <button style={{ ...ghostBtn, padding: "8px 12px", fontSize: 12, marginTop: 4 }} onClick={handleLogin}>Log In</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TEAM SELECT */}
+        {step === "teams" && (
+          <TeamPicker
+            title1="Your nation — this becomes your jersey"
+            title2="Opponent — their keeper guards the goal"
+            teamsGrid={gridStyle} card={card} label={label} input={input} ghostBtn={ghostBtn} goldBtn={goldBtn}
+            teamTile={teamTile}
+            myTeam={myTeam} oppTeam={oppTeam} setMyTeam={setMyTeam} setOppTeam={setOppTeam}
+            onBack={() => setStep("home")}
+            onNext={() => (myTeam && oppTeam ? setStep("predict") : flash("Pick both teams"))}
+          />
+        )}
+
+        {/* PREDICTIONS */}
+        {step === "predict" && (
+          <PredictPicker
+            gridStyle={gridStyle} card={card} label={label} input={input} ghostBtn={ghostBtn} goldBtn={goldBtn}
+            teamTile={teamTile} sfPicks={sfPicks} finPicks={finPicks} toggleSF={toggleSF} toggleFin={toggleFin}
+            onBack={() => setStep("teams")}
+            onNext={() => (sfPicks.length === 4 && finPicks.length === 2 ? setStep("match") : flash("4 semi-finalists and 2 finalists needed"))}
+            flash={flash}
+          />
+        )}
+
+        {/* MATCH */}
+        {step === "match" && myTeam && oppTeam && (
+          <Match myTeam={myTeam} oppTeam={oppTeam} card={card} goldBtn={goldBtn}
+            onFinish={async (goals) => { await saveResult(goals); setStep("result"); }} />
+        )}
+
+        {/* RESULT */}
+        {step === "result" && myRecord && (
+          <div className="rise" style={{ display: "grid", gap: 14, textAlign: "center" }}>
+            <div style={{ ...card, border: `1px solid ${T.gold}` }}>
+              <div style={{ fontSize: 46 }}>{(myRecord.lastGoals ?? myRecord.goals) >= 7 ? "🏆" : (myRecord.lastGoals ?? myRecord.goals) >= 4 ? "⚽" : "🧤"}</div>
+              <div style={{ fontFamily: T.display, textTransform: "uppercase", letterSpacing: "0.2em", fontSize: 12, color: T.gold }}>Full time</div>
+              <div style={{ fontFamily: T.display, fontSize: 42, textTransform: "uppercase" }}>{myRecord.lastGoals ?? myRecord.goals} / {TOTAL_SHOTS}</div>
+              <div style={{ color: T.chalkDim, fontSize: 14 }}>{myTeam.flag} {myTeam.name} vs {oppTeam.flag} {oppTeam.name} · shootout points: {(myRecord.lastGoals ?? myRecord.goals) * PTS.goal}</div>
+              <div style={{ marginTop: 8, fontSize: 13, color: T.chalkDim }}>Personal best on the board: <b style={{ color: T.gold }}>{myRecord.goals}/{TOTAL_SHOTS}</b> · prediction points get added when the real line-ups are confirmed.</div>
+            </div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+              <button style={goldBtn} onClick={() => setStep("match")}>Play again</button>
+              <button style={ghostBtn} onClick={() => setStep("leaderboard")}>See leaderboard</button>
+            </div>
+          </div>
+        )}
+
+        {/* LEADERBOARD */}
+        {step === "leaderboard" && (
+          <div className="rise" style={{ display: "grid", gap: 12 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 6 }}>
+              <span style={label}>Golden Boot standings</span>
+              <span style={{ fontSize: 12, color: T.chalkDim }}>{entries.length} player{entries.length === 1 ? "" : "s"} · {config.actualSF?.length === 4 ? "SF scored" : "SF pending"} · {config.actualFinal?.length === 2 ? "Final scored" : "Final pending"}</span>
+            </div>
+            {board.length === 0 && <div style={{ ...card, textAlign: "center", color: T.chalkDim }}>Nobody has stepped up yet. The spot is yours.</div>}
+            {board.map((e, i) => {
+              const t = teamById(e.team);
+              return (
+                <div key={e.name + i} style={{ ...card, padding: "10px 14px", display: "flex", alignItems: "center", gap: 12, border: i === 0 ? `1px solid ${T.gold}` : card.border }}>
+                  <span style={{ fontFamily: T.display, fontSize: 20, width: 26, color: i < 3 ? T.gold : T.chalkDim }}>{i + 1}</span>
+                  <Jersey team={t} size={30} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 15 }}>{e.name}</div>
+                    <div style={{ fontSize: 12, color: T.chalkDim }}>{t?.flag} {t?.name} · {e.goals}/{TOTAL_SHOTS} goals{e.hits?.length ? ` · ✓ ${e.hits.join(" · ")}` : ""}</div>
+                  </span>
+                  <span style={{ textAlign: "right" }}>
+                    <div style={{ fontFamily: T.display, fontSize: 22, color: T.gold }}>{e.total}</div>
+                    <div style={{ fontSize: 10, color: T.chalkDim }}>{e.goalPts} shoot + {e.predPts} predict</div>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* ADMIN */}
+        {step === "admin" && isAdmin && (
+          <AdminPanel config={config} setConfig={setConfig} gridStyle={gridStyle} card={card} label={label} goldBtn={goldBtn} teamTile={teamTile} flash={flash} />
+        )}
+
+        {toast && (
+          <div style={{ position: "fixed", bottom: 22, left: "50%", transform: "translateX(-50%)", background: T.gold, color: T.night, padding: "10px 20px", borderRadius: 6, fontFamily: T.display, textTransform: "uppercase", letterSpacing: "0.08em", fontSize: 13, zIndex: 60 }}>
+            {toast}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TeamPicker({ title1, title2, teamsGrid, card, label, input, ghostBtn, goldBtn, teamTile, myTeam, oppTeam, setMyTeam, setOppTeam, onBack, onNext }) {
+  const [q1, setQ1] = useState("");
+  const [q2, setQ2] = useState("");
+  const f = (q) => TEAMS.filter((t) => (t.name + t.star).toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="rise" style={{ display: "grid", gap: 14 }}>
+      <div style={card}>
+        <span style={label}>{title1}</span>
+        {myTeam && <div style={{ fontSize: 13, color: T.gold, marginTop: 6 }}>Selected: {myTeam.flag} {myTeam.name} — {myTeam.star} {myTeam.no}</div>}
+        <input style={{ ...input, marginTop: 10 }} placeholder="Search 48 teams or a player…" value={q1} onChange={(e) => setQ1(e.target.value)} />
+        <div style={teamsGrid}>
+          {f(q1).map((s) => teamTile(s, myTeam?.id === s.id, oppTeam?.id === s.id, () => setMyTeam(s)))}
+        </div>
+      </div>
+      <div style={card}>
+        <span style={label}>{title2}</span>
+        {oppTeam && <div style={{ fontSize: 13, color: T.gold, marginTop: 6 }}>Selected: {oppTeam.flag} {oppTeam.name}</div>}
+        <input style={{ ...input, marginTop: 10 }} placeholder="Search opponent…" value={q2} onChange={(e) => setQ2(e.target.value)} />
+        <div style={teamsGrid}>
+          {f(q2).map((s) => teamTile(s, oppTeam?.id === s.id, myTeam?.id === s.id, () => setOppTeam(s)))}
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+        <button style={ghostBtn} onClick={onBack}>← Back</button>
+        <button style={{ ...goldBtn, opacity: myTeam && oppTeam ? 1 : 0.5 }} onClick={onNext}>Make your calls →</button>
+      </div>
+    </div>
+  );
+}
+
+function PredictPicker({ gridStyle, card, label, input, ghostBtn, goldBtn, teamTile, sfPicks, finPicks, toggleSF, toggleFin, onBack, onNext }) {
+  const [q, setQ] = useState("");
+  const filtered = TEAMS.filter((t) => (t.name + t.star).toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="rise" style={{ display: "grid", gap: 14 }}>
+      <div style={card}>
+        <span style={label}>Call the 4 Semi-Finalists <span style={{ color: T.chalkDim }}>({sfPicks.length}/4 · {PTS.sf} pts each)</span></span>
+        <input style={{ ...input, marginTop: 10 }} placeholder="Search 48 teams…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div style={gridStyle}>
+          {filtered.map((s) => teamTile(s, sfPicks.includes(s.id), false, () => toggleSF(s.id)))}
+        </div>
+      </div>
+      <div style={card}>
+        <span style={label}>Now the 2 Finalists <span style={{ color: T.chalkDim }}>({finPicks.length}/2 · {PTS.final} pts each)</span></span>
+        {sfPicks.length < 4 ? (
+          <div style={{ marginTop: 10, fontSize: 13, color: T.chalkDim }}>Pick your 4 semi-finalists first — the finalists come from them.</div>
+        ) : (
+          <div style={gridStyle}>
+            {TEAMS.filter((s) => sfPicks.includes(s.id)).map((s) => teamTile(s, finPicks.includes(s.id), false, () => toggleFin(s.id)))}
+          </div>
+        )}
+      </div>
+      <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+        <button style={ghostBtn} onClick={onBack}>← Back</button>
+        <button style={{ ...goldBtn, opacity: sfPicks.length === 4 && finPicks.length === 2 ? 1 : 0.5 }} onClick={onNext}>To the penalty spot →</button>
+      </div>
+    </div>
+  );
+}
+
+function AdminPanel({ config, setConfig, gridStyle, card, label, goldBtn, teamTile, flash }) {
+  const [q, setQ] = useState("");
+  const filtered = TEAMS.filter((t) => t.name.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="rise" style={{ display: "grid", gap: 14 }}>
+      <div style={card}>
+        <span style={{ ...label, color: T.hot }}>Confirm the real Semi-Finalists (pick 4)</span>
+        <input style={{ background: "rgba(245,243,236,0.06)", border: `1px solid ${T.line}`, borderRadius: 4, color: T.chalk, padding: "8px 10px", marginTop: 10, width: "100%", fontFamily: T.body }} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div style={gridStyle}>
+          {filtered.map((s) => teamTile(s, config.actualSF?.includes(s.id), false, () => {
+            const cur = config.actualSF || [];
+            const next = cur.includes(s.id) ? cur.filter((x) => x !== s.id) : cur.length < 4 ? [...cur, s.id] : cur;
+            setConfig({ ...config, actualSF: next, actualFinal: (config.actualFinal || []).filter((x) => next.includes(x)) });
+          }))}
+        </div>
+      </div>
+      <div style={card}>
+        <span style={{ ...label, color: T.hot }}>Confirm the real Finalists (pick 2)</span>
+        <div style={gridStyle}>
+          {TEAMS.filter((s) => config.actualSF?.includes(s.id)).map((s) => teamTile(s, config.actualFinal?.includes(s.id), false, () => {
+            const cur = config.actualFinal || [];
+            const next = cur.includes(s.id) ? cur.filter((x) => x !== s.id) : cur.length < 2 ? [...cur, s.id] : cur;
+            setConfig({ ...config, actualFinal: next });
+          }))}
+          {(!config.actualSF || config.actualSF.length < 4) && <div style={{ gridColumn: "1/-1", fontSize: 13, color: T.chalkDim }}>Confirm all 4 semi-finalists first.</div>}
+        </div>
+      </div>
+      <div style={{ textAlign: "center" }}>
+        <button style={goldBtn} onClick={async () => { const ok = await dbSetResults(config); flash(ok ? "Results locked in — leaderboard rescored" : "Save failed — check permissions/connection"); }}>Save results</button>
+      </div>
+    </div>
+  );
+}
+
+const GOAL = { xMin: 62, xMax: 338, yMin: 60, yMax: 196 };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+function cellOf(x, y) {
+  const col = x < 200 - 46 ? 0 : x > 200 + 46 ? 2 : 1;
+  const row = y < 128 ? 0 : 1;
+  return `${col}${row}`;
+}
+const CELL_POS = {
+  "00": { x: 95, y: 150 }, "10": { x: 200, y: 138 }, "20": { x: 305, y: 150 },
+  "01": { x: 95, y: 168 }, "11": { x: 200, y: 150 }, "21": { x: 305, y: 168 },
+};
+
+function Match({ myTeam, oppTeam, onFinish, card, goldBtn }) {
+  const [shot, setShot] = useState(1);
+  const [goals, setGoals] = useState(0);
+  const [phase, setPhase] = useState("aim"); 
+  const [style, setStyle] = useState("placement");
+  const [aimPt, setAimPt] = useState({ x: 200, y: 150 }); 
+  const [power, setPower] = useState(0);
+  const [lockedPower, setLockedPower] = useState(null);
+  const [keeperCell, setKeeperCell] = useState(null);
+  const [outcome, setOutcome] = useState(null);
+  const [log, setLog] = useState([]);
+
+  const svgRef = useRef(null);
+  const cellHistory = useRef({});
+  const meterRef = useRef({ v: 0, dir: 1 });
+  const rafRef = useRef(null);
+  const finishing = useRef(false);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const aimRef = useRef(aimPt);
+  aimRef.current = aimPt;
+  const styleRef = useRef(style);
+  styleRef.current = style;
+
+  const ballHome = { x: 200, y: 246 };
+
+  const toSvg = (clientX, clientY) => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 200, y: 150 };
+    const r = svg.getBoundingClientRect();
+    const x = ((clientX - r.left) / r.width) * 400;
+    const y = ((clientY - r.top) / r.height) * 270;
+    return { x: clamp(x, GOAL.xMin, GOAL.xMax), y: clamp(y, GOAL.yMin, GOAL.yMax) };
+  };
+
+  const onMove = (e) => {
+    if (phaseRef.current !== "aim") return;
+    const pt = e.touches ? e.touches[0] : e;
+    setAimPt(toSvg(pt.clientX, pt.clientY));
+  };
+
+  const startCharge = () => {
+    if (phaseRef.current !== "aim") return;
+    setPhase("charging");
+    meterRef.current = { v: 0, dir: 1 };
+    const tick = () => {
+      meterRef.current.v += meterRef.current.dir * 2.4;
+      if (meterRef.current.v >= 100) { meterRef.current.v = 100; meterRef.current.dir = -1; }
+      if (meterRef.current.v <= 0) { meterRef.current.v = 0; meterRef.current.dir = 1; }
+      setPower(meterRef.current.v);
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  };
+
+  const release = () => {
+    if (phaseRef.current !== "charging") return;
+    cancelAnimationFrame(rafRef.current);
+    const p = meterRef.current.v;
+    setLockedPower(p);
+
+    const target = styleRef.current === "panenka" ? { x: 200, y: 120 } : aimRef.current;
+    const cell = styleRef.current === "panenka" ? "11" : cellOf(target.x, target.y);
+    cellHistory.current[cell] = (cellHistory.current[cell] || 0) + 1;
+
+    let kc;
+    const fav = Object.entries(cellHistory.current).sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (fav && Math.random() < 0.35) kc = fav;
+    else kc = Object.keys(CELL_POS)[Math.floor(Math.random() * 6)];
+
+    const result = resolveFree(target, styleRef.current, p, cell, kc);
+    setKeeperCell(kc); setOutcome(null); setPhase("flying");
+
+    const flightMs = styleRef.current === "panenka" ? 900 : Math.max(320, 720 - p * 3.8);
+    setTimeout(() => {
+      setOutcome(result); setPhase("verdict");
+      if (result === "goal") setGoals((g) => g + 1);
+      setLog((l) => [...l, { shot, result }]);
+    }, flightMs);
+    setTimeout(() => {
+      if (shot >= TOTAL_SHOTS) setPhase("over");
+      else {
+        setShot((s) => s + 1); setKeeperCell(null); setOutcome(null);
+        setLockedPower(null); setPower(0); setAimPt({ x: 200, y: 150 }); setPhase("aim");
+      }
+    }, flightMs + 1300);
+  };
+
+  useEffect(() => {
+    const down = (e) => {
+      const ph = phaseRef.current;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (ph === "aim" && !e.repeat) startCharge();
+        return;
+      }
+      if (ph !== "aim") return;
+      if (e.key === "ArrowLeft") setAimPt((a) => ({ ...a, x: clamp(a.x - 18, GOAL.xMin, GOAL.xMax) }));
+      if (e.key === "ArrowRight") setAimPt((a) => ({ ...a, x: clamp(a.x + 18, GOAL.xMin, GOAL.xMax) }));
+      if (e.key === "ArrowUp") setAimPt((a) => ({ ...a, y: clamp(a.y - 16, GOAL.yMin, GOAL.yMax) }));
+      if (e.key === "ArrowDown") setAimPt((a) => ({ ...a, y: clamp(a.y + 16, GOAL.yMin, GOAL.yMax) }));
+      if (e.key === "1") setStyle("placement");
+      if (e.key === "2") setStyle("power");
+      if (e.key === "3") setStyle("panenka");
+    };
+    const up = (e) => { if (e.code === "Space") { e.preventDefault(); release(); } };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      cancelAnimationFrame(rafRef.current);
+    };
+  }, [shot]);
+
+  useEffect(() => {
+    if (phase === "over" && !finishing.current) {
+      finishing.current = true;
+      const t = setTimeout(() => onFinish(goals), 1200);
+      return () => clearTimeout(t);
+    }
+  }, [phase, goals, onFinish]);
+
+  const showTarget = style === "panenka" ? { x: 200, y: 120 } : aimPt;
+  const ballFly = style === "panenka" ? { x: 200, y: 120 } : aimPt;
+  const missPt = { x: showTarget.x < 200 ? showTarget.x - 55 : showTarget.x > 200 ? showTarget.x + 55 : 200, y: 22 };
+  const ballPos = phase === "aim" || phase === "charging" ? ballHome : outcome === "miss" ? missPt : ballFly;
+
+  const keeperHome = { x: 200, y: 150 };
+  const keeperPos = keeperCell && (phase === "flying" || phase === "verdict") ? CELL_POS[keeperCell] : keeperHome;
+  const keeperTilt = keeperCell && (phase === "flying" || phase === "verdict") ? (keeperPos.x < 160 ? -55 : keeperPos.x > 240 ? 55 : 0) : 0;
+
+  const inSweet = power >= SWEET[0] && power <= SWEET[1];
+  const lockedSweet = lockedPower >= SWEET[0] && lockedPower <= SWEET[1];
+  const flightDur = style === "panenka" ? 0.9 : Math.max(0.32, 0.72 - (lockedPower || 0) * 0.0038);
+  const verdictText = outcome === "goal" ? (style === "panenka" ? "PANENKA! 🥶" : lockedPower >= 70 && style === "power" ? "THUNDERBOLT!" : "GOOOAL!") : outcome === "saved" ? "SAVED!" : outcome === "miss" ? (lockedPower > 92 ? "BLASTED OVER!" : "OFF TARGET!") : "";
+  const verdictColor = outcome === "goal" ? T.gold : outcome === "saved" ? T.hot : T.chalkDim;
+
+  const aiming = phase === "aim";
+  const charging = phase === "charging";
+
+  return (
+    <div className="rise" style={{ display: "grid", gap: 12 }}>
+      <div style={{ ...card, padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: T.display, textTransform: "uppercase" }}>
+        <span style={{ fontSize: 14 }}>{myTeam.flag} {myTeam.name}</span>
+        <span style={{ fontSize: 13, color: T.chalkDim }}>Shot <b style={{ color: T.chalk }}>{Math.min(shot, TOTAL_SHOTS)}</b>/{TOTAL_SHOTS} · Goals <b style={{ color: T.gold }}>{goals}</b></span>
+        <span style={{ fontSize: 14, color: T.chalkDim }}>{oppTeam.flag} {oppTeam.name}</span>
+      </div>
+
+      <div style={{ display: "flex", gap: 6, justifyContent: "center" }}>
+        {Array.from({ length: TOTAL_SHOTS }).map((_, i) => {
+          const r = log[i]?.result;
+          return <span key={i} style={{ width: 14, height: 14, borderRadius: "50%", border: `1px solid ${T.line}`, background: r === "goal" ? T.gold : r === "saved" ? T.hot : r === "miss" ? "rgba(245,243,236,0.25)" : "transparent" }} />;
+        })}
+      </div>
+
+      <div style={{ ...card, padding: 8, position: "relative", overflow: "hidden" }}>
+        <svg
+          ref={svgRef}
+          viewBox="0 0 400 270"
+          width="100%"
+          style={{ display: "block", cursor: aiming ? "crosshair" : "default", touchAction: "none" }}
+          onMouseMove={onMove}
+          onTouchMove={onMove}
+          onMouseDown={(e) => { onMove(e); startCharge(); }}
+          onMouseUp={release}
+          onMouseLeave={() => { if (phaseRef.current === "charging") release(); }}
+          onTouchStart={(e) => { onMove(e); startCharge(); }}
+          onTouchEnd={release}
+        >
+          <rect x="0" y="0" width="400" height="270" fill={T.grass2} />
+          {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x="0" y={i * 45} width="400" height="22.5" fill={T.grass1} opacity="0.5" />)}
+          <rect x="30" y="196" width="340" height="70" fill="none" stroke="rgba(245,243,236,0.35)" strokeWidth="2" />
+          <ellipse cx="200" cy="246" rx="7" ry="3" fill="rgba(245,243,236,0.5)" />
+
+          <rect x="55" y="52" width="290" height="150" fill="rgba(7,30,20,0.35)" />
+          {Array.from({ length: 12 }).map((_, i) => <line key={"v" + i} x1={55 + i * 26.4} y1="52" x2={55 + i * 26.4} y2="202" stroke="rgba(245,243,236,0.14)" strokeWidth="1" />)}
+          {Array.from({ length: 7 }).map((_, i) => <line key={"h" + i} x1="55" y1={52 + i * 25} x2="345" y2={52 + i * 25} stroke="rgba(245,243,236,0.14)" strokeWidth="1" />)}
+          <rect x="53" y="50" width="294" height="154" fill="none" stroke={T.chalk} strokeWidth="5" rx="2" />
+          <line x1="53" y1="204" x2="347" y2="204" stroke={T.chalk} strokeWidth="3" />
+
+          <g style={{ transform: `translate(${keeperPos.x - 200}px, ${keeperPos.y - 150}px) rotate(${keeperTilt}deg)`, transformOrigin: "200px 158px", transition: `transform ${flightDur}s cubic-bezier(.3,1.2,.5,1)` }}>
+            <line x1="184" y1="150" x2="166" y2="126" stroke={oppTeam.jersey} strokeWidth="8" strokeLinecap="round" />
+            <line x1="216" y1="150" x2="234" y2="126" stroke={oppTeam.jersey} strokeWidth="8" strokeLinecap="round" />
+            <circle cx="164" cy="123" r="6.5" fill="#F5F3EC" stroke="#0B1220" strokeWidth="1" />
+            <circle cx="236" cy="123" r="6.5" fill="#F5F3EC" stroke="#0B1220" strokeWidth="1" />
+            <path d="M185 148 Q200 142 215 148 L213 174 Q200 178 187 174 Z" fill={oppTeam.jersey} stroke={oppTeam.trim} strokeWidth="2" />
+            <circle cx="200" cy="132" r="10" fill="#E8B88F" />
+            <path d="M191 128 Q200 122 209 128" fill="none" stroke="#0B1220" strokeWidth="2" />
+            <line x1="193" y1="174" x2="189" y2="196" stroke="#0B1220" strokeWidth="8" strokeLinecap="round" />
+            <line x1="207" y1="174" x2="211" y2="196" stroke="#0B1220" strokeWidth="8" strokeLinecap="round" />
+          </g>
+
+          {(aiming || charging) && style !== "panenka" && (
+            <g style={{ pointerEvents: "none" }}>
+              <line x1="200" y1="240" x2={showTarget.x} y2={showTarget.y} stroke={charging ? T.hot : T.gold} strokeWidth="2" strokeDasharray="5 5" opacity="0.9" />
+              <circle cx={showTarget.x} cy={showTarget.y} r="15" fill="none" stroke={charging ? T.hot : T.gold} strokeWidth="2" />
+              <line x1={showTarget.x - 20} y1={showTarget.y} x2={showTarget.x - 9} y2={showTarget.y} stroke={charging ? T.hot : T.gold} strokeWidth="2" />
+              <line x1={showTarget.x + 9} y1={showTarget.y} x2={showTarget.x + 20} y2={showTarget.y} stroke={charging ? T.hot : T.gold} strokeWidth="2" />
+              <line x1={showTarget.x} y1={showTarget.y - 20} x2={showTarget.x} y2={showTarget.y - 9} stroke={charging ? T.hot : T.gold} strokeWidth="2" />
+              <line x1={showTarget.x} y1={showTarget.y + 9} x2={showTarget.x} y2={showTarget.y + 20} stroke={charging ? T.hot : T.gold} strokeWidth="2" />
+              <circle cx={showTarget.x} cy={showTarget.y} r="2.5" fill={charging ? T.hot : T.gold} />
+            </g>
+          )}
+          {(aiming || charging) && style === "panenka" && (
+            <g style={{ pointerEvents: "none" }}>
+              <path d={`M200 240 Q200 ${180} ${200} ${125}`} fill="none" stroke={charging ? T.hot : T.gold} strokeWidth="2" strokeDasharray="4 5" />
+              <circle cx="200" cy="120" r="13" fill="none" stroke={charging ? T.hot : T.gold} strokeWidth="2" />
+              <text x="200" y="107" textAnchor="middle" fontFamily="Oswald" fontSize="9" fill={charging ? T.hot : T.gold}>CHIP</text>
+            </g>
+          )}
+
+          <g style={{ transform: `translate(${ballPos.x - 200}px, ${ballPos.y - 246}px)`, transition: phase === "flying" || phase === "verdict" ? `transform ${flightDur}s cubic-bezier(.2,.75,.4,1)` : "none" }}>
+            <circle cx="200" cy="246" r="10" fill="#F5F3EC" stroke="#111" strokeWidth="1.4" />
+            <path d="M200 240 l5 3.5 -2 6 h-6 l-2 -6 z" fill="#111" transform="translate(0 0)" />
+          </g>
+
+          {(aiming || charging) && (
+            <g style={{ transform: charging ? `translate(${-4 - (power / 100) * 8}px, 2px)` : "none", transition: "transform .05s linear" }}>
+              <line x1="236" y1="232" x2="248" y2="242" stroke={myTeam.jersey} strokeWidth="6" strokeLinecap="round" />
+              <line x1="236" y1="232" x2="226" y2="240" stroke={myTeam.jersey} strokeWidth="6" strokeLinecap="round" />
+              <path d="M231 224 Q241 220 251 224 L249 244 Q240 247 233 244 Z" fill={myTeam.jersey} stroke={myTeam.trim} strokeWidth="2" />
+              <circle cx="241" cy="214" r="8.5" fill="#E8B88F" />
+              <path d="M233 212 Q241 206 249 212" fill="none" stroke="#3a2a1a" strokeWidth="3" />
+              <line x1="238" y1="246" x2="235" y2="262" stroke="#0B1220" strokeWidth="6" strokeLinecap="round" />
+              <line x1="246" y1="246" x2="250" y2="262" stroke="#0B1220" strokeWidth="6" strokeLinecap="round" />
+            </g>
+          )}
+        </svg>
+
+        {phase === "verdict" && outcome && (
+          <div className="pop" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+            <span style={{ fontFamily: T.display, fontSize: "clamp(34px, 8vw, 58px)", fontWeight: 700, color: verdictColor, textShadow: "0 4px 24px rgba(0,0,0,0.7)", letterSpacing: "0.06em" }}>{verdictText}</span>
+          </div>
+        )}
+        {phase === "over" && (
+          <div className="pop" style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "rgba(7,30,20,0.8)" }}>
+            <span style={{ fontFamily: T.display, fontSize: 18, letterSpacing: "0.25em", color: T.gold, textTransform: "uppercase" }}>Full time</span>
+            <span style={{ fontFamily: T.display, fontSize: 56, fontWeight: 700 }}>{goals}/{TOTAL_SHOTS}</span>
+          </div>
+        )}
+      </div>
+
+      <div style={{ ...card, padding: 14, display: "grid", gap: 12 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+          {STYLES.map((s) => (
+            <button key={s.id} disabled={!aiming} onClick={() => setStyle(s.id)}
+              style={{ flex: "1 1 140px", maxWidth: 220, padding: "10px 12px", borderRadius: 8, textAlign: "left", cursor: aiming ? "pointer" : "default", border: `2px solid ${style === s.id ? T.gold : T.line}`, background: style === s.id ? "rgba(232,184,75,0.12)" : "transparent", color: T.chalk, opacity: aiming ? 1 : 0.6 }}>
+              <div style={{ fontFamily: T.display, textTransform: "uppercase", fontSize: 14, letterSpacing: "0.06em" }}>{s.icon} {s.name} <span style={{ color: T.chalkDim, fontSize: 11 }}>[{s.key}]</span></div>
+              <div style={{ fontSize: 11, color: T.chalkDim, marginTop: 2 }}>{s.blurb}</div>
+            </button>
+          ))}
+        </div>
+
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: T.chalkDim, marginBottom: 4, fontFamily: T.display, textTransform: "uppercase", letterSpacing: "0.1em" }}>
+            <span>Power {charging ? "— release to shoot!" : ""}</span>
+            <span style={{ color: charging ? (inSweet ? T.gold : T.hot) : T.chalkDim }}>{charging ? `${Math.round(power)}%` : lockedPower != null ? `${Math.round(lockedPower)}%` : "—"}</span>
+          </div>
+          <div style={{ position: "relative", height: 20, borderRadius: 10, background: "rgba(245,243,236,0.07)", border: `1px solid ${T.line}`, overflow: "hidden" }}>
+            <div style={{ position: "absolute", left: `${SWEET[0]}%`, width: `${SWEET[1] - SWEET[0]}%`, top: 0, bottom: 0, background: "rgba(232,184,75,0.25)", borderLeft: `1px solid ${T.gold}`, borderRight: `1px solid ${T.gold}` }} />
+            <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${charging ? power : lockedPower ?? 0}%`, background: `linear-gradient(90deg, ${T.grass1}, ${(charging && inSweet) || lockedSweet ? T.gold : T.hot})`, transition: charging ? "none" : "width .2s" }} />
+          </div>
+        </div>
+
+        <div style={{ textAlign: "center" }}>
+          {aiming && (
+            <button
+              style={{ ...goldBtn, fontSize: 16, padding: "14px 40px", userSelect: "none" }}
+              onMouseDown={startCharge} onMouseUp={release} onMouseLeave={() => charging && release()}
+              onTouchStart={(e) => { e.preventDefault(); startCharge(); }} onTouchEnd={(e) => { e.preventDefault(); release(); }}
+            >
+              Hold to charge · release to shoot
+            </button>
+          )}
+          {charging && (
+            <button style={{ ...goldBtn, fontSize: 18, padding: "14px 48px", background: T.hot, color: T.chalk, userSelect: "none" }} onMouseUp={release} onTouchEnd={(e) => { e.preventDefault(); release(); }}>
+              RELEASE!
+            </button>
+          )}
+          {(phase === "flying" || phase === "verdict" || phase === "over") && (
+            <div style={{ height: 48, display: "flex", alignItems: "center", justifyContent: "center", color: T.chalkDim, fontSize: 13 }}>{phase === "over" ? "Saving your score…" : "…"}</div>
+          )}
+        </div>
+
+        <div style={{ fontSize: 11, color: T.chalkDim, textAlign: "center", lineHeight: 1.6 }}>
+          🖱️ Move cursor over the goal to aim — the dotted line shows your shot. Press & hold (anywhere on the pitch or the button) to charge, release in the gold band.<br />
+          ⌨️ Arrows aim · 1/2/3 pick style · hold & release <b>Space</b> to shoot
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function resolveFree(target, style, power, cell, keeperCell) {
+  const edgeX = Math.min(Math.abs(target.x - GOAL.xMin), Math.abs(target.x - GOAL.xMax));
+  const edgeY = Math.abs(target.y - GOAL.yMin);
+  let miss = 0.02 + Math.max(0, (24 - edgeX)) * 0.006 + Math.max(0, (22 - edgeY)) * 0.006;
+  if (style === "placement") miss *= 0.5;
+  if (style === "power") miss += 0.06;
+  if (style === "panenka") miss = 0.05;
+  if (power > 90) miss += (power - 90) * 0.016;
+  if (power < 25) miss += 0.05;
+  if (Math.random() < miss) return "miss";
+
+  if (style === "panenka") {
+    const stayed = keeperCell === "11" || keeperCell === "10";
+    return stayed ? "saved" : "goal";
+  }
+  const guessed = keeperCell === cell;
+  if (!guessed) {
+    if (power < 35 && Math.random() < 0.28) return "saved";
+    return "goal";
+  }
+  if (style === "power" && power >= 70 && Math.random() < 0.38) return "goal";
+  if (style === "placement" && Math.random() < 0.12) return "goal";
+  return "saved";
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+
+</script>
+</body>
+</html>
